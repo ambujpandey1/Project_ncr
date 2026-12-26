@@ -14,6 +14,7 @@ import { MissionMarkers } from "./MissionMarkers";
 import { CityLifeProps } from "./CityLifeProps";
 import { DesiStreetProps } from "./DesiStreetProps";
 import { ActionSystem } from "./ActionSystem";
+import { PostEffects } from "./PostEffects";
 import { useGameStore } from "@/game/store";
 import { detectHardwareCapabilities } from "@/game/graphics/capabilities";
 
@@ -63,6 +64,8 @@ export default function GameCanvas() {
           <ActionSystem />
           <MissionMarkers />
         </Suspense>
+
+        <PostEffects />
       </Canvas>
     </div>
   );

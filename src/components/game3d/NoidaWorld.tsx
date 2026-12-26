@@ -33,36 +33,41 @@ function ChunkMesh({ chunk, isNight, wetRoads }: { chunk: ChunkData; isNight: bo
     () =>
       new THREE.MeshStandardMaterial({
         map: textures.buildingGlass,
-        roughness: wetRoads ? 0.2 : 0.32,
-        metalness: 0.45,
+        roughnessMap: textures.buildingGlassRoughness,
+        roughness: wetRoads ? 0.2 : 0.42,
+        metalness: 0.52,
         emissive: isNight ? new THREE.Color("#38bdf8") : new THREE.Color("#000000"),
-        emissiveIntensity: isNight ? 0.22 : 0,
+        emissiveIntensity: isNight ? 0.24 : 0,
       }),
-    [textures.buildingGlass, isNight, wetRoads]
+    [textures.buildingGlass, textures.buildingGlassRoughness, isNight, wetRoads]
   );
 
   const concreteMat = useMemo(
     () =>
       new THREE.MeshStandardMaterial({
         map: textures.buildingConcrete,
+        normalMap: textures.buildingConcreteNormal,
+        normalScale: new THREE.Vector2(0.85, 0.85),
         roughness: 0.78,
         metalness: 0.08,
         emissive: isNight ? new THREE.Color("#fbbf24") : new THREE.Color("#000000"),
         emissiveIntensity: isNight ? 0.14 : 0,
       }),
-    [textures.buildingConcrete, isNight]
+    [textures.buildingConcrete, textures.buildingConcreteNormal, isNight]
   );
 
   const marketMat = useMemo(
     () =>
       new THREE.MeshStandardMaterial({
         map: textures.buildingMarket,
+        normalMap: textures.buildingMarketNormal,
+        normalScale: new THREE.Vector2(0.95, 0.95),
         roughness: 0.82,
         metalness: 0.05,
         emissive: isNight ? new THREE.Color("#f59e0b") : new THREE.Color("#000000"),
         emissiveIntensity: isNight ? 0.2 : 0,
       }),
-    [textures.buildingMarket, isNight]
+    [textures.buildingMarket, textures.buildingMarketNormal, isNight]
   );
 
   const trunkRef = useRef<THREE.InstancedMesh>(null);
@@ -200,7 +205,12 @@ function NoidaLandmarks({ isNight, wetRoads }: { isNight: boolean; wetRoads: boo
       <group position={[0, 0, 12]}>
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.06, 0]} receiveShadow>
           <circleGeometry args={[18, 32]} />
-          <meshStandardMaterial map={textures.sidewalk} roughness={wetRoads ? 0.25 : 0.78} />
+          <meshStandardMaterial
+            map={textures.sidewalk}
+            normalMap={textures.sidewalkNormal}
+            normalScale={new THREE.Vector2(0.85, 0.85)}
+            roughness={wetRoads ? 0.25 : 0.78}
+          />
         </mesh>
         <RigidBody type="fixed" colliders="cuboid" position={[0, 2.2, 0]}>
           <mesh castShadow>
@@ -535,8 +545,11 @@ function NoidaRoadNetwork({ wetRoads }: { wetRoads: boolean }) {
             <planeGeometry args={[MAIN_ROAD_WIDTH, 1450]} />
             <meshStandardMaterial
               map={textures.asphalt}
-              roughness={wetRoads ? 0.16 : 0.78}
-              metalness={wetRoads ? 0.45 : 0.06}
+              normalMap={textures.asphaltNormal}
+              normalScale={new THREE.Vector2(0.75, 0.75)}
+              roughnessMap={textures.asphaltRoughness}
+              roughness={wetRoads ? 0.16 : 0.85}
+              metalness={wetRoads ? 0.48 : 0.06}
             />
           </mesh>
           {/* Dashed center line N-S */}
@@ -550,8 +563,11 @@ function NoidaRoadNetwork({ wetRoads }: { wetRoads: boolean }) {
             <planeGeometry args={[1450, MAIN_ROAD_WIDTH]} />
             <meshStandardMaterial
               map={textures.asphalt}
-              roughness={wetRoads ? 0.16 : 0.78}
-              metalness={wetRoads ? 0.45 : 0.06}
+              normalMap={textures.asphaltNormal}
+              normalScale={new THREE.Vector2(0.75, 0.75)}
+              roughnessMap={textures.asphaltRoughness}
+              roughness={wetRoads ? 0.16 : 0.85}
+              metalness={wetRoads ? 0.48 : 0.06}
             />
           </mesh>
           {/* Dashed center line E-W */}

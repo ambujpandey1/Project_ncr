@@ -5,6 +5,8 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { CapsuleCollider, RigidBody, type RapierRigidBody } from "@react-three/rapier";
 import * as THREE from "three";
 import { loadOptionalGlb } from "@/game/world/gltfLoader";
+import type { GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { GlbCharacterRig } from "./GlbCharacterRig";
 import {
   CHARACTER_ROSTER,
   PLAYER_CAPSULE_HALF_HEIGHT,
@@ -39,25 +41,25 @@ export function PlayerController() {
   const customAvatar = useGameStore((s) => s.customAvatar);
   const updateHud = useGameStore((s) => s.updateHud);
   const setStamina = useGameStore((s) => s.setStamina);
-  const [loadedGlb, setLoadedGlb] = useState<{ url: string; scene: THREE.Object3D } | null>(null);
+  const [loadedGlb, setLoadedGlb] = useState<{ url: string; gltf: GLTF } | null>(null);
 
   useEffect(() => {
     const url = customAvatar.useCustomAvatar ? customAvatar.customGlbUrl : null;
     if (!url) return;
     let active = true;
     loadOptionalGlb(url).then((gltf) => {
-      if (active && gltf) setLoadedGlb({ url, scene: gltf.scene });
+      if (active && gltf) setLoadedGlb({ url, gltf });
     });
     return () => {
       active = false;
     };
   }, [customAvatar.useCustomAvatar, customAvatar.customGlbUrl]);
 
-  const glbScene =
+  const activeGltf =
     customAvatar.useCustomAvatar &&
     customAvatar.customGlbUrl &&
     loadedGlb?.url === customAvatar.customGlbUrl
-      ? loadedGlb.scene
+      ? loadedGlb.gltf
       : null;
 
   const hasSunglasses = inventory.some((i) => i.itemId === "sunglasses" && i.quantity > 0);
@@ -356,10 +358,10 @@ export function PlayerController() {
         <CapsuleCollider args={[PLAYER_CAPSULE_HALF_HEIGHT, PLAYER_CAPSULE_RADIUS]} />
       </RigidBody>
 
-      {/* Realistic sculpted third-person character avatar (or imported .GLB avatar!) */}
+      {/* Realistic sculpted third-person character avatar (or animated Mixamo/Blender .GLB rig!) */}
       <group ref={avatarRef} visible={!inVehicle}>
-        {customAvatar.useCustomAvatar && glbScene ? (
-          <primitive object={glbScene} scale={1} />
+        {customAvatar.useCustomAvatar && activeGltf ? (
+          <GlbCharacterRig gltf={activeGltf} />
         ) : (
           <RealisticHuman
             skinColor={customAvatar.useCustomAvatar ? customAvatar.skinColor : character.skinColor}
