@@ -39,6 +39,8 @@ const BIND_LABELS: Record<KeyBindingAction, string> = {
 export function SettingsPanel() {
   const settings = useGameStore((s) => s.settings);
   const updateSettings = useGameStore((s) => s.updateSettings);
+  const customSkyUrl = useGameStore((s) => s.customSkyUrl);
+  const setCustomSkyUrl = useGameStore((s) => s.setCustomSkyUrl);
   const [rebinding, setRebinding] = useState<KeyBindingAction | null>(null);
 
   const startRebind = (action: KeyBindingAction) => {
@@ -221,6 +223,36 @@ export function SettingsPanel() {
             <option value="off">Off</option>
           </select>
         </label>
+      </div>
+
+      {/* Optional Custom 360° Panorama Skybox (use your own or CC0 Poly Haven image) */}
+      <div className="rounded-xl border border-white/10 bg-white/5 p-3">
+        <div className="mb-1 flex items-center justify-between">
+          <span className="font-bold tracking-wider text-sky-300 uppercase">
+            Custom 360° Sky / Background Panorama
+          </span>
+          {customSkyUrl && (
+            <button
+              type="button"
+              onClick={() => setCustomSkyUrl(null)}
+              className="text-[11px] font-semibold text-rose-300 hover:underline"
+            >
+              Reset Sky
+            </button>
+          )}
+        </div>
+        <p className="mb-2 text-[10px] text-slate-400">
+          Upload your own equirectangular 360° photo or free CC0 skybox image (stays private in your browser).
+        </p>
+        <input
+          type="file"
+          accept="image/*"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (f) setCustomSkyUrl(URL.createObjectURL(f));
+          }}
+          className="text-[11px] text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-sky-500/20 file:px-3 file:py-1 file:text-xs file:font-semibold file:text-sky-200"
+        />
       </div>
 
       {/* Key Remapping */}

@@ -78,6 +78,7 @@ interface GameStoreState {
   customAvatar: CustomAvatarConfig;
   savedOutfits: SavedOutfit[];
   activeDistrict: "s18" | "s62";
+  customSkyUrl: string | null;
   weaponId: "none" | "pistol" | "carbine";
   ammo: number;
   wantedStars: number;
@@ -116,6 +117,7 @@ interface GameStoreState {
   setAuthOpen: (open: boolean) => void;
   setAvatarStudioOpen: (open: boolean) => void;
   setActiveDistrict: (district: "s18" | "s62") => void;
+  setCustomSkyUrl: (url: string | null) => void;
   setWeapon: (weapon: "none" | "pistol" | "carbine") => void;
   setAmmo: (ammo: number) => void;
   setWantedStars: (stars: number) => void;
@@ -165,6 +167,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   customAvatar: DEFAULT_CUSTOM_AVATAR,
   savedOutfits: [],
   activeDistrict: "s18",
+  customSkyUrl: null,
   weaponId: "none",
   ammo: 12,
   wantedStars: 0,
@@ -229,6 +232,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     }
     set({ activeDistrict: district });
   },
+  setCustomSkyUrl: (customSkyUrl) => set({ customSkyUrl }),
   setWeapon: (weaponId) =>
     set({
       weaponId,

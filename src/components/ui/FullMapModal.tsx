@@ -195,6 +195,14 @@ export function FullMapModal() {
               <div className="mt-2 font-mono text-[10px] text-slate-400">
                 Lat {selected.lat.toFixed(4)}° N, Lon {selected.lon.toFixed(4)}° E
               </div>
+              <a
+                href={`https://www.google.com/maps/@${selected.lat},${selected.lon},3a,75y,257.7h,90t/data=!3m6!1e1!3m4!1s!2e0!7i16384!8i8192`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-2 inline-block text-[11px] font-semibold text-sky-300 hover:underline"
+              >
+                Compare real street on Google Maps ↗
+              </a>
               <div className="mt-3 flex gap-2">
                 <button
                   type="button"

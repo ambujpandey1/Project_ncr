@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Environment, Lightformer, Sky, Stars } from "@react-three/drei";
 import * as THREE from "three";
@@ -17,7 +17,29 @@ export function EnvironmentRig() {
   const graphics = useGameStore((s) => s.settings.graphics);
   const timeOfDay = useGameStore((s) => s.settings.timeOfDay);
   const autoCycleTime = useGameStore((s) => s.settings.autoCycleTime);
+  const customSkyUrl = useGameStore((s) => s.customSkyUrl);
   const updateSettings = useGameStore((s) => s.updateSettings);
+  const [skyTex, setSkyTex] = useState<THREE.Texture | null>(null);
+
+  useEffect(() => {
+    if (!customSkyUrl) {
+      return;
+    }
+    let disposed = false;
+    const loader = new THREE.TextureLoader();
+    loader.load(customSkyUrl, (tex) => {
+      if (disposed) {
+        tex.dispose();
+        return;
+      }
+      tex.mapping = THREE.EquirectangularReflectionMapping;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      setSkyTex(tex);
+    });
+    return () => {
+      disposed = true;
+    };
+  }, [customSkyUrl]);
 
   const rainRef = useRef<THREE.Points>(null);
   const cloudGroupRef = useRef<THREE.Group>(null);
@@ -123,6 +145,14 @@ export function EnvironmentRig() {
     <>
       <color attach="background" args={[skyBg]} />
       <fog attach="fog" args={[fogColor, 48, fogFar]} />
+
+      {/* Optional user-provided / CC0 equirectangular 360° panorama skybox */}
+      {customSkyUrl && skyTex && (
+        <mesh scale={[-1, 1, 1]}>
+          <sphereGeometry args={[680, 32, 20]} />
+          <meshBasicMaterial map={skyTex} side={THREE.BackSide} fog={false} />
+        </mesh>
+      )}
 
       {/* Procedural environment map for realistic glass mall, car paint & wet-road reflections (no external HDR download) */}
       {!isLow && (
