@@ -133,12 +133,20 @@ function ChunkMesh({ chunk, isNight, wetRoads }: { chunk: ChunkData; isNight: bo
                   <meshStandardMaterial color="#cbd5e1" roughness={0.78} />
                 </mesh>
               ))}
-            {/* Rooftop parapet & HVAC unit */}
+            {/* Rooftop parapet, HVAC unit & iconic black plastic Sintex water tank */}
             {b.hasRoofUnit && (
-              <mesh position={[0, b.h / 2 + 1.1, 0]} castShadow>
-                <boxGeometry args={[b.w * 0.45, 2.2, b.d * 0.45]} />
-                <meshStandardMaterial color="#334155" roughness={0.65} />
-              </mesh>
+              <group position={[0, b.h / 2, 0]}>
+                <mesh position={[0, 1.1, 0]} castShadow>
+                  <boxGeometry args={[b.w * 0.45, 2.2, b.d * 0.45]} />
+                  <meshStandardMaterial color="#334155" roughness={0.65} />
+                </mesh>
+                {b.style !== "glass" && (
+                  <mesh position={[b.w * 0.3, 0.9, -b.d * 0.28]}>
+                    <cylinderGeometry args={[0.95, 0.95, 1.8, 10]} />
+                    <meshStandardMaterial color="#18181b" roughness={0.55} />
+                  </mesh>
+                )}
+              </group>
             )}
           </RigidBody>
         );

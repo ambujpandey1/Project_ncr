@@ -96,6 +96,11 @@ export function RealisticHuman({
 
   return (
     <group ref={rootRef}>
+      {/* Grounded ambient contact shadow disc (instant realism on bright North-Indian roads) */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.025, 0]}>
+        <circleGeometry args={[0.38, 14]} />
+        <meshBasicMaterial color="#000000" transparent opacity={0.34} depthWrite={false} />
+      </mesh>
       {/* Left Leg Pivot (Hip) */}
       <group ref={leftLegRef} position={[-0.12, 0.86, 0]}>
         <mesh position={[0, -0.22, 0]} castShadow>

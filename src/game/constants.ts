@@ -1,7 +1,7 @@
 export const GAME_NAME = "PROJECT NCR";
 export const GAME_TAGLINE = "Explore. Drive. Work. Earn. Build Your Empire.";
 export const GAME_REGION = "Noida & National Capital Region";
-export const GAME_VERSION = "0.5.0";
+export const GAME_VERSION = "0.6.0";
 
 /** World origin anchored at Noida Sector 18 (real WGS84 coordinates). */
 export const WORLD_ORIGIN_LAT = 28.5708;

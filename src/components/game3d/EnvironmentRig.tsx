@@ -66,8 +66,8 @@ export function EnvironmentRig() {
       : weather === "cloudy"
         ? "#7a899e"
         : isGoldenHour
-          ? "#e09f7d"
-          : "#a9cce8";
+          ? "#e6b88a"
+          : "#c7d4df";
 
   const sunIntensity = isNight
     ? 0.25

@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import {
   Map,
   Pause,
@@ -16,6 +17,9 @@ import {
   ShieldAlert,
   Star,
   Crosshair,
+  MessageCircle,
+  Send,
+  X,
 } from "lucide-react";
 import { runtime } from "@/game/runtime";
 import { GAME_NAME } from "@/game/constants";
@@ -55,6 +59,36 @@ export function Hud() {
   const setMapOpen = useGameStore((s) => s.setMapOpen);
   const addMoney = useGameStore((s) => s.addMoney);
   const pushToast = useGameStore((s) => s.pushToast);
+
+  const [npcOpen, setNpcOpen] = useState(false);
+  const [npcPersona, setNpcPersona] = useState<"chaiwala" | "auto" | "techie" | "police">("chaiwala");
+  const [npcInput, setNpcInput] = useState("");
+  const [npcReply, setNpcReply] = useState<string>("Bhaiya bolo — chai peeni hai ya Noida ghoomna hai?");
+  const [npcBusy, setNpcBusy] = useState(false);
+
+  const sendNpcChat = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!npcInput.trim() || npcBusy) return;
+    setNpcBusy(true);
+    try {
+      const res = await fetch("/api/ai/npc", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          persona: npcPersona,
+          message: npcInput,
+          landmark: hud.nearestLandmark,
+        }),
+      });
+      const json = (await res.json()) as { reply?: string };
+      if (json.reply) setNpcReply(json.reply);
+      setNpcInput("");
+    } catch {
+      setNpcReply("Arre bhaiya network slow hai, ek cutting chai lo!");
+    } finally {
+      setNpcBusy(false);
+    }
+  };
 
   const handlePhotoSnap = () => {
     const canvas = document.querySelector("canvas");
@@ -158,6 +192,15 @@ export function Hud() {
               </div>
             </div>
 
+            <button
+              type="button"
+              data-ui-control
+              onClick={() => setNpcOpen((o) => !o)}
+              className="ncr-glass rounded-xl p-2.5 text-slate-100 transition hover:border-amber-400/50 hover:text-amber-300"
+              title="Talk to Noida NPC (Gemini AI)"
+            >
+              <MessageCircle className="h-4 w-4 text-amber-300" />
+            </button>
             <button
               type="button"
               data-ui-control
@@ -282,6 +325,63 @@ export function Hud() {
           </div>
         ))}
       </div>
+
+      {/* Live Hinglish Noida NPC Chat Popup (powered by server-side Gemini API) */}
+      {npcOpen && (
+        <div
+          data-ui-control
+          className="pointer-events-auto fixed bottom-24 left-4 z-30 w-80 max-w-[90vw] rounded-2xl border border-amber-400/40 bg-slate-950/90 p-3.5 text-xs shadow-2xl backdrop-blur-md"
+        >
+          <div className="mb-2 flex items-center justify-between">
+            <span className="font-display text-sm font-bold tracking-wider text-amber-400 uppercase">
+              Talk to Local Noida NPC
+            </span>
+            <button type="button" onClick={() => setNpcOpen(false)} className="text-slate-400 hover:text-white">
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+          <div className="mb-2 flex flex-wrap gap-1">
+            {(
+              [
+                { id: "chaiwala", label: "Chai-Wala" },
+                { id: "auto", label: "Auto" },
+                { id: "techie", label: "Sec 62 IT" },
+                { id: "police", label: "Police" },
+              ] as const
+            ).map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => setNpcPersona(p.id)}
+                className={`rounded px-2 py-0.5 text-[10px] font-bold ${
+                  npcPersona === p.id ? "bg-amber-500 text-slate-950" : "bg-white/10 text-slate-300"
+                }`}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+          <div className="mb-2 rounded-lg bg-white/5 p-2.5 text-[11px] text-slate-100">
+            {npcBusy ? "Soch raha hai..." : npcReply}
+          </div>
+          <form onSubmit={sendNpcChat} className="flex gap-1.5">
+            <input
+              type="text"
+              value={npcInput}
+              onChange={(e) => setNpcInput(e.target.value)}
+              placeholder="Ask in Hindi/English..."
+              className="flex-1 rounded-lg border border-white/15 bg-slate-900 px-2.5 py-1.5 text-[11px] text-white outline-none focus:border-amber-400"
+            />
+            <button
+              type="submit"
+              disabled={npcBusy}
+              className="rounded-lg bg-amber-500 px-2.5 text-slate-950 hover:bg-amber-400 disabled:opacity-60"
+            >
+              <Send className="h-3.5 w-3.5" />
+            </button>
+          </form>
+        </div>
+      )}
 
       {/* Center-Bottom Interaction Prompt */}
       {hud.interactionPrompt && (

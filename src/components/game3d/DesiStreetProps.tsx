@@ -121,6 +121,32 @@ export function DesiStreetProps() {
 
   return (
     <group>
+      {/* Overhead electric poles & sagging black utility cables along Atta Market & Sector 62 */}
+      {[-60, -20, 20, 60].map((px) => (
+        <group key={`wire-${px}`} position={[px, 0, -60]}>
+          <mesh position={[0, 4.4, 0]}>
+            <cylinderGeometry args={[0.14, 0.2, 8.8, 6]} />
+            <meshStandardMaterial color="#475569" roughness={0.85} />
+          </mesh>
+          <mesh position={[0, 8.1, 0]}>
+            <boxGeometry args={[0.18, 0.16, 1.8]} />
+            <meshStandardMaterial color="#334155" />
+          </mesh>
+          {px < 60 && (
+            <>
+              <mesh position={[20, 7.9, 0.6]}>
+                <boxGeometry args={[40, 0.06, 0.06]} />
+                <meshBasicMaterial color="#18181b" />
+              </mesh>
+              <mesh position={[20, 7.75, -0.6]}>
+                <boxGeometry args={[40, 0.06, 0.06]} />
+                <meshBasicMaterial color="#18181b" />
+              </mesh>
+            </>
+          )}
+        </group>
+      ))}
+
       {/* Roadside Chai Thelas & Dhaba across Sector 18 and Sector 62/63 */}
       <ChaiThela position={[30, 0, -40]} rotY={-0.3} />
       <ChaiThela position={[-28, 0, 26]} rotY={1.1} isDhaba />
