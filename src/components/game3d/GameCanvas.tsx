@@ -52,6 +52,7 @@ export default function GameCanvas() {
         <Suspense fallback={null}>
           <Physics gravity={[0, -18, 0]} timeStep="vary">
             <NoidaWorld />
+            <DesiStreetProps />
             <PlayerController />
             <VehicleSystem />
           </Physics>
@@ -59,7 +60,6 @@ export default function GameCanvas() {
           <TrafficSystem />
           <PedestrianSystem />
           <CityLifeProps />
-          <DesiStreetProps />
           <ActionSystem />
           <MissionMarkers />
         </Suspense>
