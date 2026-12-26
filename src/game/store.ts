@@ -22,6 +22,15 @@ import type {
   SaveGamePayload,
 } from "./types";
 import { loadLocalSettings, saveGameToIndexedDb, saveLocalSettings } from "./storage";
+import {
+  DEFAULT_CUSTOM_AVATAR,
+  loadCustomAvatarMeta,
+  loadSavedOutfits,
+  saveCustomAvatarMeta,
+  saveOutfits,
+  type CustomAvatarConfig,
+  type SavedOutfit,
+} from "@/lib/avatar/storageAdapter";
 import { resetRuntimeForNewGame, runtime } from "./runtime";
 import { gameAudio } from "./audio";
 import { getMissionById } from "./missions/missionDefinitions";
@@ -64,6 +73,9 @@ interface GameStoreState {
   pauseTab: PauseTab;
   mapOpen: boolean;
   authOpen: boolean;
+  avatarStudioOpen: boolean;
+  customAvatar: CustomAvatarConfig;
+  savedOutfits: SavedOutfit[];
   loadingProgress: number;
   loadingStatus: string;
   hasExistingSave: boolean;
@@ -97,6 +109,11 @@ interface GameStoreState {
   setPauseTab: (tab: PauseTab) => void;
   setMapOpen: (open: boolean) => void;
   setAuthOpen: (open: boolean) => void;
+  setAvatarStudioOpen: (open: boolean) => void;
+  updateCustomAvatar: (partial: Partial<CustomAvatarConfig>) => void;
+  addSavedOutfit: (outfit: SavedOutfit) => void;
+  applySavedOutfit: (outfitId: string) => void;
+  deleteSavedOutfit: (outfitId: string) => void;
   setHasExistingSave: (has: boolean) => void;
   setCharacter: (id: CharacterId) => void;
   cycleCameraMode: () => void;
@@ -135,6 +152,9 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   pauseTab: "resume",
   mapOpen: false,
   authOpen: false,
+  avatarStudioOpen: false,
+  customAvatar: DEFAULT_CUSTOM_AVATAR,
+  savedOutfits: [],
   loadingProgress: 0,
   loadingStatus: "Initializing PROJECT NCR engine...",
   hasExistingSave: false,
@@ -181,6 +201,45 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   setPauseTab: (pauseTab) => set({ pauseTab }),
   setMapOpen: (mapOpen) => set({ mapOpen }),
   setAuthOpen: (authOpen) => set({ authOpen }),
+  setAvatarStudioOpen: (avatarStudioOpen) => set({ avatarStudioOpen }),
+  updateCustomAvatar: (partial) =>
+    set((s) => {
+      const next: CustomAvatarConfig = {
+        ...s.customAvatar,
+        ...partial,
+        updatedAt: new Date().toISOString(),
+      };
+      saveCustomAvatarMeta(next);
+      return { customAvatar: next };
+    }),
+  addSavedOutfit: (outfit) =>
+    set((s) => {
+      const next = [...s.savedOutfits.filter((o) => o.id !== outfit.id), outfit];
+      saveOutfits(next);
+      return { savedOutfits: next };
+    }),
+  applySavedOutfit: (outfitId) => {
+    const o = get().savedOutfits.find((item) => item.id === outfitId);
+    if (!o) return;
+    get().updateCustomAvatar({
+      useCustomAvatar: true,
+      shirtColor: o.shirtColor,
+      pantsColor: o.pantsColor,
+      shoeColor: o.shoeColor,
+      hairStyle: o.hairStyle,
+      hasCap: o.hasCap,
+      hasSunglasses: o.hasSunglasses,
+      hasBackpack: o.hasBackpack,
+      hasWatch: o.hasWatch,
+    });
+    get().pushToast(`Equipped outfit: ${o.label}`, "success");
+  },
+  deleteSavedOutfit: (outfitId) =>
+    set((s) => {
+      const next = s.savedOutfits.filter((o) => o.id !== outfitId);
+      saveOutfits(next);
+      return { savedOutfits: next };
+    }),
   setHasExistingSave: (hasExistingSave) => set({ hasExistingSave }),
   setCharacter: (characterId) => set({ characterId }),
 
@@ -217,7 +276,11 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       },
     };
     gameAudio.setConfig(merged.masterVolume, merged.sfxEnabled);
-    set({ settings: merged });
+    set({
+      settings: merged,
+      customAvatar: loadCustomAvatarMeta(),
+      savedOutfits: loadSavedOutfits(),
+    });
   },
 
   setUser: (user) => set({ user }),

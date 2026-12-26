@@ -20,6 +20,8 @@ import argparse
 import json
 import math
 import os
+import urllib.parse
+import urllib.request
 from collections import defaultdict
 
 ORIGIN_LAT = 28.5708  # Noida Sector 18
@@ -104,9 +106,42 @@ def process_overpass_json(input_path: str, out_dir: str) -> None:
     print(f"[PROJECT NCR] Generated {len(chunks)} chunks in {out_dir}")
 
 
+def fetch_overpass_sector18(out_json_path: str, radius_m: int = 850) -> None:
+    """Downloads real Sector 18 / DLF Mall / Atta Market data from free Overpass API."""
+    query = f"""
+    [out:json][timeout:25];
+    (
+      way["highway"](around:{radius_m},{ORIGIN_LAT},{ORIGIN_LON});
+      way["building"](around:{radius_m},{ORIGIN_LAT},{ORIGIN_LON});
+      node["name"]["amenity"](around:{radius_m},{ORIGIN_LAT},{ORIGIN_LON});
+      node["name"]["railway"="station"](around:{radius_m},{ORIGIN_LAT},{ORIGIN_LON});
+    );
+    (._;>;);
+    out body;
+    """
+    url = "https://overpass-api.de/api/interpreter"
+    data = urllib.parse.urlencode({"data": query}).encode("utf-8")
+    req = urllib.request.Request(url, data=data, headers={"User-Agent": "PROJECT-NCR-OSM-Importer/0.4"})
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        raw = resp.read().decode("utf-8")
+    with open(out_json_path, "w", encoding="utf-8") as f:
+        f.write(raw)
+    print(f"[PROJECT NCR] Downloaded real OSM Noida extract to {out_json_path}")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Convert Noida OSM JSON to PROJECT NCR chunks.")
-    parser.add_argument("--input", required=True, help="Path to Overpass API JSON export")
+    parser.add_argument("--input", help="Path to Overpass API JSON export")
+    parser.add_argument("--fetch-overpass", action="store_true", help="Fetch Sector 18 from free Overpass API")
+    parser.add_argument("--radius", type=int, default=850, help="Overpass fetch radius in meters")
     parser.add_argument("--out", default="public/world/chunks", help="Output directory")
     args = parser.parse_args()
-    process_overpass_json(args.input, args.out)
+    if args.fetch_overpass:
+        os.makedirs(args.out, exist_ok=True)
+        extracted = os.path.join(args.out, "_noida_raw.json")
+        fetch_overpass_sector18(extracted, args.radius)
+        process_overpass_json(extracted, args.out)
+    elif args.input:
+        process_overpass_json(args.input, args.out)
+    else:
+        parser.error("Provide --input <file.json> or --fetch-overpass")

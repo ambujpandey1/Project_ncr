@@ -3,6 +3,7 @@
 import { Suspense, useState } from "react";
 import { Canvas } from "@react-three/fiber";
 import { Physics } from "@react-three/rapier";
+import * as THREE from "three";
 import { EnvironmentRig } from "./EnvironmentRig";
 import { NoidaWorld } from "./NoidaWorld";
 import { PlayerController } from "./PlayerController";
@@ -12,19 +13,14 @@ import { PedestrianSystem } from "./PedestrianSystem";
 import { MissionMarkers } from "./MissionMarkers";
 import { CityLifeProps } from "./CityLifeProps";
 import { useGameStore } from "@/game/store";
+import { detectHardwareCapabilities } from "@/game/graphics/capabilities";
 
 export default function GameCanvas() {
   const graphics = useGameStore((s) => s.settings.graphics);
-  const [rendererMode] = useState<"WebGPU-Ready/WebGL2" | "WebGL2" | "Fallback">(() => {
-    if (typeof document === "undefined") return "WebGL2";
-    try {
-      const hasWebGpu = typeof navigator !== "undefined" && "gpu" in navigator;
-      const test = document.createElement("canvas");
-      if (!test.getContext("webgl2")) return "Fallback";
-      return hasWebGpu ? "WebGPU-Ready/WebGL2" : "WebGL2";
-    } catch {
-      return "Fallback";
-    }
+  const [rendererMode] = useState<string>(() => {
+    const caps = detectHardwareCapabilities();
+    if (!caps.webgl2) return "Fallback";
+    return caps.webgpu ? "WebGPU-Ready/WebGL2" : "WebGL2";
   });
 
   const dpr: [number, number] =
@@ -40,6 +36,8 @@ export default function GameCanvas() {
           antialias: graphics !== "low",
           powerPreference: "high-performance",
           preserveDrawingBuffer: false,
+          toneMapping: THREE.ACESFilmicToneMapping,
+          toneMappingExposure: 1.04,
         }}
         onCreated={({ gl }) => {
           gl.domElement.addEventListener("webglcontextlost", (ev) => {

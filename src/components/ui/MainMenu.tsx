@@ -11,6 +11,7 @@ import {
   UserCheck,
   X,
   Cloud,
+  Sparkles,
 } from "lucide-react";
 import {
   CHARACTER_ROSTER,
@@ -33,6 +34,7 @@ export function MainMenu() {
   const startNewGame = useGameStore((s) => s.startNewGame);
   const continueGame = useGameStore((s) => s.continueGame);
   const setAuthOpen = useGameStore((s) => s.setAuthOpen);
+  const setAvatarStudioOpen = useGameStore((s) => s.setAvatarStudioOpen);
   const user = useGameStore((s) => s.user);
 
   const handleContinue = async () => {
@@ -92,6 +94,15 @@ export function MainMenu() {
               Continue Game
             </button>
           )}
+
+          <button
+            type="button"
+            onClick={() => setAvatarStudioOpen(true)}
+            className="flex items-center justify-center gap-2 rounded-xl border border-sky-400/50 bg-sky-500/15 px-6 py-2.5 text-xs font-bold tracking-wider text-sky-200 uppercase backdrop-blur-md transition hover:bg-sky-500/25"
+          >
+            <Sparkles className="h-4 w-4 text-sky-300" />
+            My Real Avatar — Create Yourself
+          </button>
 
           <div className="mt-1 grid grid-cols-2 gap-2">
             <button

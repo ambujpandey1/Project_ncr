@@ -14,6 +14,7 @@ import { PauseMenu } from "./ui/PauseMenu";
 import { FullMapModal } from "./ui/FullMapModal";
 import { MobileControls } from "./ui/MobileControls";
 import { AuthModal } from "./ui/AuthModal";
+import { AvatarStudioModal } from "./ui/AvatarStudioModal";
 
 const GameCanvas = dynamic(() => import("./game3d/GameCanvas"), { ssr: false });
 
@@ -154,6 +155,7 @@ export default function GameShell() {
 
         <FullMapModal />
         <AuthModal />
+        <AvatarStudioModal />
       </div>
     </GameErrorBoundary>
   );

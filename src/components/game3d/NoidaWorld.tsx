@@ -21,6 +21,7 @@ import {
   ROAD_GRID_LINES,
 } from "@/game/world/noidaData";
 import { getProceduralTextures } from "@/game/world/textures";
+import { createVolumetricBeamMaterial } from "@/game/graphics/shaders";
 
 const chunkCache = new Map<string, ChunkData>();
 
@@ -67,6 +68,7 @@ function ChunkMesh({ chunk, isNight, wetRoads }: { chunk: ChunkData; isNight: bo
   const foliageRef = useRef<THREE.InstancedMesh>(null);
   const lampRef = useRef<THREE.InstancedMesh>(null);
   const bulbRef = useRef<THREE.InstancedMesh>(null);
+  const beamMat = useMemo(() => createVolumetricBeamMaterial("#fde68a", 0.16), []);
 
   useEffect(() => {
     const dummy = new THREE.Object3D();
@@ -115,6 +117,22 @@ function ChunkMesh({ chunk, isNight, wetRoads }: { chunk: ChunkData; isNight: bo
             <mesh material={mat} castShadow receiveShadow>
               <boxGeometry args={[b.w, b.h, b.d]} />
             </mesh>
+            {/* Commercial ground podium base */}
+            {b.hasPodium && (
+              <mesh position={[0, -b.h / 2 + 2.2, 0]} receiveShadow>
+                <boxGeometry args={[b.w + 1.6, 4.4, b.d + 1.6]} />
+                <meshStandardMaterial color="#1e293b" roughness={0.5} metalness={0.25} />
+              </mesh>
+            )}
+            {/* Residential society balcony slabs */}
+            {b.hasBalconies &&
+              Array.from({ length: Math.min(4, Math.floor(b.h / 6)) }).map((_, floorIdx) => (
+                <mesh key={floorIdx} position={[0, -b.h / 2 + 7 + floorIdx * 5.2, b.d / 2 + 0.45]}>
+                  <boxGeometry args={[b.w * 0.72, 0.35, 1.0]} />
+                  <meshStandardMaterial color="#cbd5e1" roughness={0.78} />
+                </mesh>
+              ))}
+            {/* Rooftop parapet & HVAC unit */}
             {b.hasRoofUnit && (
               <mesh position={[0, b.h / 2 + 1.1, 0]} castShadow>
                 <boxGeometry args={[b.w * 0.45, 2.2, b.d * 0.45]} />
@@ -150,6 +168,13 @@ function ChunkMesh({ chunk, isNight, wetRoads }: { chunk: ChunkData; isNight: bo
             <sphereGeometry args={[0.35, 8, 8]} />
             <meshBasicMaterial color={isNight ? "#fde68a" : "#e2e8f0"} />
           </instancedMesh>
+          {/* Volumetric GLSL light cones at night (limited to close lamps for speed) */}
+          {isNight &&
+            chunk.lamps.slice(0, 12).map((l, idx) => (
+              <mesh key={`beam-${idx}`} position={[l.x, 3.8, l.z]} material={beamMat}>
+                <coneGeometry args={[3.4, 7.6, 10, 1, true]} />
+              </mesh>
+            ))}
         </>
       )}
     </group>

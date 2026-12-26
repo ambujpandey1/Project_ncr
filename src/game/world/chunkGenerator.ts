@@ -12,6 +12,8 @@ export interface GeneratedBuilding {
   style: "glass" | "concrete" | "market";
   tint: string;
   hasRoofUnit: boolean;
+  hasPodium: boolean;
+  hasBalconies: boolean;
 }
 
 export interface GeneratedTree {
@@ -156,6 +158,8 @@ export function generateChunk(cx: number, cz: number): ChunkData {
         style,
         tint: palette[Math.floor(rng() * palette.length)],
         hasRoofUnit: rng() > 0.45,
+        hasPodium: style === "glass" || rng() > 0.58,
+        hasBalconies: style === "concrete" && baseH >= 16,
       });
 
       // Sidewalk tree nearby

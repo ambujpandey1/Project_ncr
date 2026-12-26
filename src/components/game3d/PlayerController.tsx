@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { CapsuleCollider, RigidBody, type RapierRigidBody } from "@react-three/rapier";
 import * as THREE from "three";
+import { loadOptionalGlb } from "@/game/world/gltfLoader";
 import {
   CHARACTER_ROSTER,
   PLAYER_CAPSULE_HALF_HEIGHT,
@@ -35,8 +36,29 @@ export function PlayerController() {
   const keyBindings = useGameStore((s) => s.settings.keyBindings);
   const invertY = useGameStore((s) => s.settings.invertCameraY);
   const inventory = useGameStore((s) => s.inventory);
+  const customAvatar = useGameStore((s) => s.customAvatar);
   const updateHud = useGameStore((s) => s.updateHud);
   const setStamina = useGameStore((s) => s.setStamina);
+  const [loadedGlb, setLoadedGlb] = useState<{ url: string; scene: THREE.Object3D } | null>(null);
+
+  useEffect(() => {
+    const url = customAvatar.useCustomAvatar ? customAvatar.customGlbUrl : null;
+    if (!url) return;
+    let active = true;
+    loadOptionalGlb(url).then((gltf) => {
+      if (active && gltf) setLoadedGlb({ url, scene: gltf.scene });
+    });
+    return () => {
+      active = false;
+    };
+  }, [customAvatar.useCustomAvatar, customAvatar.customGlbUrl]);
+
+  const glbScene =
+    customAvatar.useCustomAvatar &&
+    customAvatar.customGlbUrl &&
+    loadedGlb?.url === customAvatar.customGlbUrl
+      ? loadedGlb.scene
+      : null;
 
   const hasSunglasses = inventory.some((i) => i.itemId === "sunglasses" && i.quantity > 0);
   const hasGoldJacket = inventory.some((i) => i.itemId === "jacket-gold" && i.quantity > 0);
@@ -334,22 +356,38 @@ export function PlayerController() {
         <CapsuleCollider args={[PLAYER_CAPSULE_HALF_HEIGHT, PLAYER_CAPSULE_RADIUS]} />
       </RigidBody>
 
-      {/* Realistic sculpted third-person character avatar */}
+      {/* Realistic sculpted third-person character avatar (or imported .GLB avatar!) */}
       <group ref={avatarRef} visible={!inVehicle}>
-        <RealisticHuman
-          skinColor={character.skinColor}
-          shirtColor={hasGoldJacket ? "#f59e0b" : character.jacketColor}
-          pantsColor={character.pantsColor}
-          hairColor={character.hairColor}
-          accentColor={character.accentColor}
-          shoeColor="#f8fafc"
-          hasBackpack
-          hasCap={character.id === "kabir"}
-          isSunglasses={hasSunglasses || character.id === "meera"}
-          speed={runtime.isMoving ? (runtime.isSprinting ? 9 : 5) : 0}
-          isSprinting={runtime.isSprinting}
-          isCrouching={runtime.isCrouching}
-        />
+        {customAvatar.useCustomAvatar && glbScene ? (
+          <primitive object={glbScene} scale={1} />
+        ) : (
+          <RealisticHuman
+            skinColor={customAvatar.useCustomAvatar ? customAvatar.skinColor : character.skinColor}
+            shirtColor={
+              customAvatar.useCustomAvatar
+                ? customAvatar.shirtColor
+                : hasGoldJacket
+                  ? "#f59e0b"
+                  : character.jacketColor
+            }
+            pantsColor={customAvatar.useCustomAvatar ? customAvatar.pantsColor : character.pantsColor}
+            hairColor={customAvatar.useCustomAvatar ? customAvatar.hairColor : character.hairColor}
+            hairStyle={customAvatar.useCustomAvatar ? customAvatar.hairStyle : "short"}
+            accentColor={character.accentColor}
+            shoeColor={customAvatar.useCustomAvatar ? customAvatar.shoeColor : "#f8fafc"}
+            hasBackpack={customAvatar.useCustomAvatar ? customAvatar.hasBackpack : true}
+            hasCap={customAvatar.useCustomAvatar ? customAvatar.hasCap : character.id === "kabir"}
+            hasWatch={customAvatar.useCustomAvatar ? customAvatar.hasWatch : false}
+            isSunglasses={
+              customAvatar.useCustomAvatar
+                ? customAvatar.hasSunglasses
+                : hasSunglasses || character.id === "meera"
+            }
+            speed={runtime.isMoving ? (runtime.isSprinting ? 9 : 5) : 0}
+            isSprinting={runtime.isSprinting}
+            isCrouching={runtime.isCrouching}
+          />
+        )}
       </group>
     </>
   );

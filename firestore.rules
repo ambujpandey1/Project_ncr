@@ -28,6 +28,15 @@ service cloud.firestore {
         allow read, write: if isOwner(userId);
       }
 
+      // Personal avatar metadata & saved outfits (large GLB binaries stay out of Firestore)
+      match /avatarProfile/{profileId} {
+        allow read, write: if isOwner(userId);
+      }
+
+      match /outfits/{outfitId} {
+        allow read, write: if isOwner(userId);
+      }
+
       // Vehicles, missions, inventory, properties: read-only from client; server-managed writes
       match /vehicles/{vehicleId} {
         allow read: if isOwner(userId);

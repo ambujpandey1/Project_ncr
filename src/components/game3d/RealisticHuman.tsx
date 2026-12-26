@@ -14,10 +14,12 @@ export interface RealisticHumanProps {
   shirtColor: string;
   pantsColor: string;
   hairColor: string;
+  hairStyle?: "short" | "spiky" | "long" | "bun" | "buzz";
   shoeColor?: string;
   accentColor?: string;
   hasBackpack?: boolean;
   hasCap?: boolean;
+  hasWatch?: boolean;
   isSunglasses?: boolean;
   speed?: number; // m/s drives stride animation smoothly
   isSprinting?: boolean;
@@ -30,10 +32,12 @@ export function RealisticHuman({
   shirtColor,
   pantsColor,
   hairColor,
+  hairStyle = "short",
   shoeColor = "#e2e8f0",
   accentColor = "#0f172a",
   hasBackpack = false,
   hasCap = false,
+  hasWatch = false,
   isSunglasses = false,
   speed = 0,
   isSprinting = false,
@@ -175,6 +179,12 @@ export function RealisticHuman({
           <sphereGeometry args={[0.055, 8, 8]} />
           <meshStandardMaterial color={skinColor} roughness={0.7} />
         </mesh>
+        {hasWatch && (
+          <mesh position={[0, -0.54, 0.02]}>
+            <cylinderGeometry args={[0.062, 0.062, 0.04, 10]} />
+            <meshStandardMaterial color="#fbbf24" metalness={0.85} roughness={0.2} />
+          </mesh>
+        )}
       </group>
 
       {/* Right Arm Pivot (Shoulder) */}
@@ -238,9 +248,31 @@ export function RealisticHuman({
         )}
         {/* Styled Hair / Cap */}
         <mesh position={[0, 0.275, -0.02]}>
-          <sphereGeometry args={[0.172, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.56]} />
+          <sphereGeometry args={[hairStyle === "buzz" ? 0.168 : 0.174, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.56]} />
           <meshStandardMaterial color={hasCap ? "#1e293b" : hairColor} roughness={0.88} />
         </mesh>
+        {!hasCap && hairStyle === "long" && (
+          <mesh position={[0, 0.16, -0.145]}>
+            <boxGeometry args={[0.26, 0.34, 0.1]} />
+            <meshStandardMaterial color={hairColor} roughness={0.88} />
+          </mesh>
+        )}
+        {!hasCap && hairStyle === "bun" && (
+          <mesh position={[0, 0.28, -0.175]}>
+            <sphereGeometry args={[0.075, 10, 10]} />
+            <meshStandardMaterial color={hairColor} roughness={0.88} />
+          </mesh>
+        )}
+        {!hasCap && hairStyle === "spiky" && (
+          <group position={[0, 0.36, 0]}>
+            {[-0.07, 0, 0.07].map((sx) => (
+              <mesh key={sx} position={[sx, 0, 0.02]}>
+                <coneGeometry args={[0.04, 0.11, 6]} />
+                <meshStandardMaterial color={hairColor} roughness={0.85} />
+              </mesh>
+            ))}
+          </group>
+        )}
         {hasCap && (
           <mesh position={[0, 0.265, 0.145]} rotation={[0.15, 0, 0]}>
             <boxGeometry args={[0.22, 0.025, 0.18]} />
