@@ -40,6 +40,7 @@ export interface GameSettings {
   masterVolume: number; // 0..1
   sfxEnabled: boolean;
   showFps: boolean;
+  showRealOsmOverlay: boolean;
   invertCameraY: boolean;
   mobileControls: "auto" | "on" | "off";
   keyBindings: KeyBindings;

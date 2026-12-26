@@ -22,6 +22,7 @@ import {
 } from "@/game/world/noidaData";
 import { getProceduralTextures } from "@/game/world/textures";
 import { createVolumetricBeamMaterial } from "@/game/graphics/shaders";
+import { OsmOverlayLayer } from "./OsmOverlayLayer";
 
 const chunkCache = new Map<string, ChunkData>();
 
@@ -649,6 +650,9 @@ export function NoidaWorld() {
       {activeChunks.map((chunk) => (
         <ChunkMesh key={chunk.key} chunk={chunk} isNight={isNight} wetRoads={wetRoads} />
       ))}
+
+      {/* Real OpenStreetMap extruded building footprints, curved roads & POIs */}
+      <OsmOverlayLayer />
 
       {/* Invisible world perimeter fence (keeps vehicles inside playable 1.5km core) */}
       {[

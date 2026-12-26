@@ -199,6 +199,15 @@ export function SettingsPanel() {
           Show FPS &amp; Chunk Counter
         </label>
         <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={settings.showRealOsmOverlay}
+            onChange={(e) => updateSettings({ showRealOsmOverlay: e.target.checked })}
+            className="accent-emerald-400"
+          />
+          Real OSM Noida Footprint Layer
+        </label>
+        <label className="flex items-center gap-2">
           <span>Mobile Controls:</span>
           <select
             value={settings.mobileControls}

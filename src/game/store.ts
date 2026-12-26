@@ -53,6 +53,7 @@ const defaultSettings: GameSettings = {
   masterVolume: 0.65,
   sfxEnabled: true,
   showFps: false,
+  showRealOsmOverlay: true,
   invertCameraY: false,
   mobileControls: "auto",
   keyBindings: { ...DEFAULT_KEY_BINDINGS },
