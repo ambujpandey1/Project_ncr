@@ -1,14 +1,14 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import {
   X,
+  Camera,
   Upload,
   Sparkles,
   CheckCircle2,
-  AlertTriangle,
   Shirt,
   Save,
   Trash2,
@@ -21,14 +21,6 @@ import {
   type HairStyleId,
 } from "@/lib/avatar/storageAdapter";
 import { RealisticHuman } from "@/components/game3d/RealisticHuman";
-
-const PHOTO_SLOTS = [
-  { id: "front_face", label: "Front Face" },
-  { id: "left_face", label: "Left Face" },
-  { id: "right_face", label: "Right Face" },
-  { id: "front_body", label: "Front Full-Body" },
-  { id: "side_body", label: "Side Full-Body" },
-] as const;
 
 const HAIR_STYLES: { id: HairStyleId; label: string }[] = [
   { id: "short", label: "Short" },
@@ -82,89 +74,113 @@ export function AvatarStudioModal() {
   const deleteSavedOutfit = useGameStore((s) => s.deleteSavedOutfit);
   const pushToast = useGameStore((s) => s.pushToast);
 
-  const [tab, setTab] = useState<"photos" | "style" | "outfits">("photos");
-  const [previews, setPreviews] = useState<Record<string, { url: string; note: string; valid: boolean }>>({});
+  const [tab, setTab] = useState<"selfie" | "style" | "outfits">("selfie");
+  const [selfieUrl, setSelfieUrl] = useState<string | null>(null);
+  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [cameraActive, setCameraActive] = useState(false);
   const [outfitLabel, setOutfitLabel] = useState("");
-  const [genStatus, setGenStatus] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+
+  const stopCamera = () => {
+    streamRef.current?.getTracks().forEach((t) => t.stop());
+    streamRef.current = null;
+    setCameraActive(false);
+  };
+
+  useEffect(() => {
+    if (!open) {
+      streamRef.current?.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    }
+    return () => {
+      streamRef.current?.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    };
+  }, [open]);
 
   if (!open) return null;
 
-  const handlePhotoUpload = async (slotId: string, file: File | undefined) => {
-    if (!file) return;
+  const applySelfieFile = async (file: File) => {
     if (!file.type.startsWith("image/")) {
-      pushToast("Please select a valid JPG/PNG image.", "error");
+      pushToast("Please choose a valid JPG/PNG photo.", "error");
       return;
     }
     const analysis = await analyzeAvatarPhoto(file);
-    const previewUrl = URL.createObjectURL(file);
-    setPreviews((p) => ({
-      ...p,
-      [slotId]: { url: previewUrl, note: analysis.message, valid: analysis.valid },
-    }));
-    if (analysis.valid && slotId === "front_face") {
+    const preview = URL.createObjectURL(file);
+    setSelfieUrl(preview);
+    setStatusMsg(analysis.message);
+
+    if (analysis.valid) {
       updateCustomAvatar({
         useCustomAvatar: true,
+        consentGranted: true,
         skinColor: analysis.sampledSkinHex,
         hairColor: analysis.sampledHairHex,
+        shirtColor: analysis.sampledShirtHex,
       });
-      pushToast("Front face analyzed locally! Sampled tones applied to preview.", "success");
-    } else if (!analysis.valid) {
+      pushToast("Avatar created from your selfie! Ready to play.", "success");
+    } else {
       pushToast(analysis.message, "warning");
     }
   };
 
+  const startLiveCamera = async () => {
+    setStatusMsg(null);
+    try {
+      if (!navigator.mediaDevices?.getUserMedia) {
+        pushToast("Camera not available — use Upload Photo instead.", "warning");
+        return;
+      }
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 640 } },
+        audio: false,
+      });
+      streamRef.current = stream;
+      setCameraActive(true);
+      setTimeout(() => {
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          videoRef.current.play().catch(() => {});
+        }
+      }, 60);
+    } catch {
+      pushToast("Camera permission denied — tap Upload Photo instead.", "warning");
+    }
+  };
+
+  const captureSelfie = () => {
+    const video = videoRef.current;
+    if (!video) return;
+    const canvas = document.createElement("canvas");
+    canvas.width = video.videoWidth || 480;
+    canvas.height = video.videoHeight || 480;
+    const ctx = canvas.getContext("2d")!;
+    // Mirror front camera so it feels natural
+    ctx.translate(canvas.width, 0);
+    ctx.scale(-1, 1);
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    canvas.toBlob((blob) => {
+      stopCamera();
+      if (!blob) return;
+      const file = new File([blob], "selfie.jpg", { type: "image/jpeg" });
+      void applySelfieFile(file);
+    }, "image/jpeg", 0.92);
+  };
+
   const handleGlbUpload = async (file: File | undefined) => {
-    if (!file) return;
-    if (!file.name.toLowerCase().endsWith(".glb")) {
+    if (!file || !file.name.toLowerCase().endsWith(".glb")) {
       pushToast("Please choose a valid .glb 3D model file.", "error");
       return;
     }
     const objUrl = await storeLocalGlbBlob(file);
-    if (!objUrl) {
-      pushToast("Could not cache GLB in IndexedDB.", "error");
-      return;
-    }
+    if (!objUrl) return;
     updateCustomAvatar({
       useCustomAvatar: true,
       customGlbUrl: objUrl,
       customGlbName: file.name,
     });
-    pushToast(`Imported custom 3D avatar: ${file.name}`, "success");
-  };
-
-  const handleSubmitToAiService = async () => {
-    if (!customAvatar.consentGranted) {
-      pushToast("Please accept the photo privacy consent checkbox first.", "warning");
-      return;
-    }
-    const slots = Object.keys(previews);
-    if (slots.length === 0) {
-      pushToast("Upload at least a Front Face photo first.", "warning");
-      return;
-    }
-    setBusy(true);
-    setGenStatus(null);
-    try {
-      const res = await fetch("/api/avatar/generate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          consentGranted: true,
-          photoSlots: slots,
-          provider: "hunyuan3d",
-        }),
-      });
-      const json = (await res.json()) as { message?: string; status?: string };
-      setGenStatus(
-        json.message ||
-          "No external GPU generation worker configured yet. Local preview & GLB import are active."
-      );
-    } catch {
-      setGenStatus("Could not reach /api/avatar/generate.");
-    } finally {
-      setBusy(false);
-    }
+    pushToast(`Imported rigged 3D avatar: ${file.name}`, "success");
   };
 
   return (
@@ -172,20 +188,23 @@ export function AvatarStudioModal() {
       data-ui-control
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 backdrop-blur-md sm:p-5"
     >
-      <div className="ncr-glass-gold flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl shadow-2xl">
+      <div className="ncr-glass-gold flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl shadow-2xl">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-white/10 px-5 py-3.5">
           <div>
             <h2 className="font-display text-2xl font-bold tracking-wider text-amber-400 uppercase">
-              MY REAL AVATAR — CREATE YOURSELF
+              MY REAL AVATAR — SELFIE STUDIO
             </h2>
             <p className="text-[11px] text-slate-400">
-              PROJECT NCR Character Studio • Upload photos, customize outfits, or import a rigged .GLB
+              Take 1 selfie or upload 1 photo — your PROJECT NCR avatar updates instantly.
             </p>
           </div>
           <button
             type="button"
-            onClick={() => setOpen(false)}
+            onClick={() => {
+              stopCamera();
+              setOpen(false);
+            }}
             className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white"
           >
             <X className="h-5 w-5" />
@@ -193,18 +212,27 @@ export function AvatarStudioModal() {
         </div>
 
         {/* Body */}
-        <div className="grid flex-1 gap-4 overflow-y-auto p-4 md:grid-cols-[0.9fr_1.3fr]">
+        <div className="grid flex-1 gap-4 overflow-y-auto p-4 md:grid-cols-[0.95fr_1.2fr]">
           {/* Live 3D Avatar Preview */}
           <div className="flex flex-col items-center rounded-xl border border-white/10 bg-[#070d1b] p-3">
-            <div className="h-72 w-full overflow-hidden rounded-lg sm:h-80">
+            <div className="relative h-72 w-full overflow-hidden rounded-lg sm:h-80">
               <Canvas camera={{ position: [0, 0.35, 3.3], fov: 40 }}>
-                <ambientLight intensity={0.9} />
+                <ambientLight intensity={0.95} />
                 <directionalLight position={[4, 6, 4]} intensity={1.8} />
                 <directionalLight position={[-3, 2, -3]} intensity={0.6} color="#38bdf8" />
                 <TurntableAvatar />
               </Canvas>
+              {selfieUrl && (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img
+                  src={selfieUrl}
+                  alt="Your selfie"
+                  className="absolute top-2.5 left-2.5 h-14 w-14 rounded-full border-2 border-amber-400 object-cover shadow-lg"
+                />
+              )}
             </div>
-            <div className="mt-2 flex w-full items-center justify-between text-xs">
+
+            <div className="mt-2.5 flex w-full items-center justify-between text-xs">
               <span className="font-semibold text-white">{customAvatar.name}</span>
               <label className="flex cursor-pointer items-center gap-1.5 text-emerald-300">
                 <input
@@ -216,32 +244,23 @@ export function AvatarStudioModal() {
                 Use in Game
               </label>
             </div>
-            {customAvatar.customGlbName && (
-              <div className="mt-1.5 flex w-full items-center justify-between rounded bg-sky-500/15 px-2 py-1 text-[10px] text-sky-300">
-                <span>GLB: {customAvatar.customGlbName}</span>
-                <button
-                  type="button"
-                  onClick={() => updateCustomAvatar({ customGlbUrl: null, customGlbName: null })}
-                  className="hover:text-rose-300"
-                >
-                  Clear
-                </button>
-              </div>
-            )}
           </div>
 
           {/* Right Controls */}
           <div className="flex flex-col gap-3">
             <div className="flex gap-2">
               {[
-                { id: "photos", label: "Photo & GLB", icon: Upload },
+                { id: "selfie", label: "Selfie / Photo", icon: Camera },
                 { id: "style", label: "Customize", icon: Shirt },
                 { id: "outfits", label: `Outfits (${savedOutfits.length})`, icon: Save },
               ].map(({ id, label, icon: Icon }) => (
                 <button
                   key={id}
                   type="button"
-                  onClick={() => setTab(id as typeof tab)}
+                  onClick={() => {
+                    stopCamera();
+                    setTab(id as typeof tab);
+                  }}
                   className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition ${
                     tab === id ? "bg-amber-500 text-slate-950" : "bg-white/5 text-slate-300"
                   }`}
@@ -252,85 +271,112 @@ export function AvatarStudioModal() {
               ))}
             </div>
 
-            {tab === "photos" && (
+            {tab === "selfie" && (
               <div className="space-y-3 text-xs">
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                  {PHOTO_SLOTS.map((slot) => {
-                    const entry = previews[slot.id];
-                    return (
-                      <label
-                        key={slot.id}
-                        className="flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-white/25 bg-white/5 p-2 text-center transition hover:border-amber-400/60"
+                {cameraActive ? (
+                  <div className="space-y-2">
+                    <div className="relative overflow-hidden rounded-xl border-2 border-amber-400 bg-black">
+                      <video
+                        ref={videoRef}
+                        autoPlay
+                        playsInline
+                        muted
+                        className="h-56 w-full -scale-x-100 object-cover"
+                      />
+                    </div>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={captureSelfie}
+                        className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-amber-500 py-3 text-sm font-bold text-slate-950 hover:bg-amber-400"
                       >
-                        {entry ? (
-                          <div className="flex items-center gap-1 text-[10px] font-semibold">
-                            {entry.valid ? (
-                              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
-                            ) : (
-                              <AlertTriangle className="h-3.5 w-3.5 text-amber-400" />
-                            )}
-                            <span className="truncate">{slot.label}</span>
-                          </div>
-                        ) : (
-                          <Upload className="mb-1 h-4 w-4 text-slate-400" />
-                        )}
-                        <span className="text-[11px] font-semibold text-slate-200">{slot.label}</span>
-                        <input
-                          type="file"
-                          accept="image/*"
-                          className="hidden"
-                          onChange={(e) => handlePhotoUpload(slot.id, e.target.files?.[0])}
-                        />
-                      </label>
-                    );
-                  })}
-                </div>
+                        <Camera className="h-4 w-4" />
+                        Capture Selfie &amp; Build Avatar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={stopCamera}
+                        className="rounded-xl bg-white/10 px-4 text-xs font-semibold text-slate-200"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <button
+                      type="button"
+                      onClick={startLiveCamera}
+                      className="flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-amber-400/60 bg-amber-500/15 p-6 text-center transition hover:bg-amber-500/25"
+                    >
+                      <Camera className="h-8 w-8 text-amber-300" />
+                      <div className="font-display text-lg font-bold text-white uppercase">
+                        Take Selfie
+                      </div>
+                      <span className="text-[11px] text-slate-300">Open phone or laptop camera</span>
+                    </button>
 
-                <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-amber-400/30 bg-amber-500/10 p-2.5 text-[11px] text-slate-200">
-                  <input
-                    type="checkbox"
-                    checked={customAvatar.consentGranted}
-                    onChange={(e) => updateCustomAvatar({ consentGranted: e.target.checked })}
-                    className="mt-0.5 accent-amber-400"
-                  />
-                  <span>
-                    I explicitly consent to local color-tone sampling and optional submission of
-                    my own photos to an external avatar generation service. Photos are never shared
-                    publicly by default.
-                  </span>
-                </label>
-
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={handleSubmitToAiService}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-amber-500 py-2.5 text-xs font-bold text-slate-950 hover:bg-amber-400 disabled:opacity-60"
-                >
-                  <Sparkles className="h-4 w-4" />
-                  {busy ? "Checking AI Pipeline..." : "Generate 3D Avatar (External GPU Service)"}
-                </button>
-
-                {genStatus && (
-                  <div className="rounded-lg border border-sky-400/30 bg-sky-500/10 p-2.5 text-[11px] text-sky-200">
-                    {genStatus}
+                    <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-sky-400/60 bg-sky-500/10 p-6 text-center transition hover:bg-sky-500/20">
+                      <Upload className="h-8 w-8 text-sky-300" />
+                      <div className="font-display text-lg font-bold text-white uppercase">
+                        Upload Photo
+                      </div>
+                      <span className="text-[11px] text-slate-300">Pick 1 clear front selfie</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        capture="user"
+                        className="hidden"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          if (f) void applySelfieFile(f);
+                        }}
+                      />
+                    </label>
                   </div>
                 )}
 
-                <div className="rounded-xl border border-white/10 bg-white/5 p-3">
-                  <div className="mb-1.5 flex items-center gap-1.5 font-bold text-white">
-                    <Box className="h-3.5 w-3.5 text-sky-400" />
-                    Import Rigged .GLB Avatar Directly (Blender / Mixamo)
+                {statusMsg && (
+                  <div className="flex items-center gap-2 rounded-xl border border-emerald-400/40 bg-emerald-500/10 p-3 text-[11px] text-emerald-200">
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+                    <span>{statusMsg}</span>
                   </div>
-                  <p className="mb-2 text-[10px] text-slate-400">
-                    Stored privately in your browser IndexedDB (zero paid Firebase Storage required).
-                  </p>
+                )}
+
+                <div className="flex items-start gap-2 rounded-xl border border-white/10 bg-white/5 p-3 text-[11px] text-slate-300">
+                  <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+                  <span>
+                    Privacy-first: Your selfie stays **on your device only** (zero cloud upload). It
+                    automatically samples your approximate skin, hair &amp; shirt tones onto the 3D
+                    character right away.
+                  </span>
+                </div>
+
+                {/* Optional Direct .GLB Import for Mixamo / Blender Rigs */}
+                <div className="rounded-xl border border-white/10 bg-white/5 p-3">
+                  <div className="mb-1 flex items-center gap-1.5 font-bold text-white">
+                    <Box className="h-3.5 w-3.5 text-sky-400" />
+                    Optional: Import Mixamo / Blender `.GLB` Rig
+                  </div>
                   <input
                     type="file"
                     accept=".glb"
                     onChange={(e) => handleGlbUpload(e.target.files?.[0])}
-                    className="text-[11px] text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-sky-500/20 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-sky-300"
+                    className="mt-1 text-[11px] text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-sky-500/20 file:px-3 file:py-1 file:text-xs file:font-semibold file:text-sky-300"
                   />
                 </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    updateCustomAvatar({ useCustomAvatar: true });
+                    stopCamera();
+                    setOpen(false);
+                  }}
+                  className="w-full rounded-xl bg-emerald-500 py-2.5 text-xs font-extrabold tracking-wider text-slate-950 uppercase hover:bg-emerald-400"
+                >
+                  Save &amp; Play as This Avatar
+                </button>
               </div>
             )}
 
@@ -368,7 +414,7 @@ export function AvatarStudioModal() {
 
                 <div className="grid grid-cols-3 gap-2">
                   <div>
-                    <div className="mb-1 text-slate-400">Shirt / Jacket</div>
+                    <div className="mb-1 text-slate-400">Shirt</div>
                     <div className="flex flex-wrap gap-1">
                       {SHIRT_COLORS.map((hex) => (
                         <button
@@ -384,7 +430,7 @@ export function AvatarStudioModal() {
                     </div>
                   </div>
                   <div>
-                    <div className="mb-1 text-slate-400">Jeans / Pants</div>
+                    <div className="mb-1 text-slate-400">Pants</div>
                     <div className="flex flex-wrap gap-1">
                       {PANTS_COLORS.map((hex) => (
                         <button
@@ -445,7 +491,7 @@ export function AvatarStudioModal() {
                 <div className="flex gap-2">
                   <input
                     type="text"
-                    placeholder="Outfit name (e.g. Sector 18 Night)"
+                    placeholder="Outfit name (e.g. Sector 62 Casual)"
                     value={outfitLabel}
                     onChange={(e) => setOutfitLabel(e.target.value)}
                     className="flex-1 rounded-lg border border-white/15 bg-slate-900 px-3 py-2 text-white"
@@ -476,7 +522,7 @@ export function AvatarStudioModal() {
 
                 <div className="ncr-scroll max-h-48 space-y-1.5 overflow-y-auto">
                   {savedOutfits.length === 0 && (
-                    <p className="text-slate-400">No saved outfits yet. Customize &amp; save one above.</p>
+                    <p className="text-slate-400">No saved outfits yet.</p>
                   )}
                   {savedOutfits.map((o) => (
                     <div

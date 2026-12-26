@@ -156,12 +156,13 @@ export interface PhotoAnalysisResult {
   brightness: number;
   sampledSkinHex: string;
   sampledHairHex: string;
+  sampledShirtHex: string;
   message: string;
 }
 
 /**
  * Validates uploaded photograph dimensions/brightness and samples approximate
- * skin & hair color tones on-device (HTML5 Canvas — zero cloud upload).
+ * skin, hair & shirt color tones on-device (HTML5 Canvas — zero cloud upload).
  */
 export async function analyzeAvatarPhoto(file: File): Promise<PhotoAnalysisResult> {
   const url = URL.createObjectURL(file);
@@ -175,7 +176,7 @@ export async function analyzeAvatarPhoto(file: File): Promise<PhotoAnalysisResul
 
     const w = img.naturalWidth;
     const h = img.naturalHeight;
-    if (w < 200 || h < 200) {
+    if (w < 160 || h < 160) {
       return {
         valid: false,
         width: w,
@@ -183,7 +184,8 @@ export async function analyzeAvatarPhoto(file: File): Promise<PhotoAnalysisResul
         brightness: 0,
         sampledSkinHex: "#c88a5b",
         sampledHairHex: "#1a1a1a",
-        message: "Image resolution too low (minimum 200×200px).",
+        sampledShirtHex: "#f59e0b",
+        message: "Photo resolution too low (minimum 160×160px).",
       };
     }
 
@@ -209,10 +211,11 @@ export async function analyzeAvatarPhoto(file: File): Promise<PhotoAnalysisResul
       return [`#${r.toString(16).padStart(2, "0")}${g.toString(16).padStart(2, "0")}${b.toString(16).padStart(2, "0")}`, lum];
     };
 
-    const [skinHex, skinLum] = avgHex(22, 22, 20, 20);
+    const [skinHex, skinLum] = avgHex(22, 20, 20, 18);
     const [hairHex] = avgHex(20, 4, 24, 12);
+    const [shirtHex] = avgHex(18, 48, 28, 14);
 
-    if (skinLum < 25) {
+    if (skinLum < 22) {
       return {
         valid: false,
         width: w,
@@ -220,7 +223,8 @@ export async function analyzeAvatarPhoto(file: File): Promise<PhotoAnalysisResul
         brightness: skinLum,
         sampledSkinHex: skinHex,
         sampledHairHex: hairHex,
-        message: "Photo looks too dark. Try brighter front lighting.",
+        sampledShirtHex: shirtHex,
+        message: "Selfie looks too dark. Try brighter front lighting.",
       };
     }
 
@@ -231,7 +235,8 @@ export async function analyzeAvatarPhoto(file: File): Promise<PhotoAnalysisResul
       brightness: skinLum,
       sampledSkinHex: skinHex,
       sampledHairHex: hairHex,
-      message: `Good quality (${w}×${h}px). Sampled approximate tones locally.`,
+      sampledShirtHex: shirtHex,
+      message: `Avatar updated from your selfie (${w}×${h}px)!`,
     };
   } finally {
     URL.revokeObjectURL(url);
