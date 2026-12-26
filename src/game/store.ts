@@ -77,6 +77,10 @@ interface GameStoreState {
   avatarStudioOpen: boolean;
   customAvatar: CustomAvatarConfig;
   savedOutfits: SavedOutfit[];
+  activeDistrict: "s18" | "s62";
+  weaponId: "none" | "pistol" | "carbine";
+  ammo: number;
+  wantedStars: number;
   loadingProgress: number;
   loadingStatus: string;
   hasExistingSave: boolean;
@@ -111,6 +115,10 @@ interface GameStoreState {
   setMapOpen: (open: boolean) => void;
   setAuthOpen: (open: boolean) => void;
   setAvatarStudioOpen: (open: boolean) => void;
+  setActiveDistrict: (district: "s18" | "s62") => void;
+  setWeapon: (weapon: "none" | "pistol" | "carbine") => void;
+  setAmmo: (ammo: number) => void;
+  setWantedStars: (stars: number) => void;
   updateCustomAvatar: (partial: Partial<CustomAvatarConfig>) => void;
   addSavedOutfit: (outfit: SavedOutfit) => void;
   applySavedOutfit: (outfitId: string) => void;
@@ -156,6 +164,10 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   avatarStudioOpen: false,
   customAvatar: DEFAULT_CUSTOM_AVATAR,
   savedOutfits: [],
+  activeDistrict: "s18",
+  weaponId: "none",
+  ammo: 12,
+  wantedStars: 0,
   loadingProgress: 0,
   loadingStatus: "Initializing PROJECT NCR engine...",
   hasExistingSave: false,
@@ -203,6 +215,27 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   setMapOpen: (mapOpen) => set({ mapOpen }),
   setAuthOpen: (authOpen) => set({ authOpen }),
   setAvatarStudioOpen: (avatarStudioOpen) => set({ avatarStudioOpen }),
+  setActiveDistrict: (district) => {
+    runtime.activeDistrict = district;
+    runtime.inVehicleId = null;
+    if (district === "s62") {
+      runtime.teleportTarget = { x: 0, y: 1.4, z: -460 };
+      runtime.playerPos = { x: 0, y: 1.4, z: -460 };
+      get().pushToast("Entered Noida Sector 62 & 63 IT Corridor!", "info");
+    } else {
+      runtime.teleportTarget = { x: 0, y: 1.4, z: 18 };
+      runtime.playerPos = { x: 0, y: 1.4, z: 18 };
+      get().pushToast("Returned to Noida Sector 18 Hub!", "info");
+    }
+    set({ activeDistrict: district });
+  },
+  setWeapon: (weaponId) =>
+    set({
+      weaponId,
+      ammo: weaponId === "carbine" ? 30 : weaponId === "pistol" ? 12 : 0,
+    }),
+  setAmmo: (ammo) => set({ ammo: Math.max(0, ammo) }),
+  setWantedStars: (stars) => set({ wantedStars: Math.max(0, Math.min(5, stars)) }),
   updateCustomAvatar: (partial) =>
     set((s) => {
       const next: CustomAvatarConfig = {

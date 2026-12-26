@@ -65,6 +65,10 @@ export interface RuntimeSimulation {
   trafficSignalNS: "green" | "yellow" | "red";
   trafficSignalEW: "green" | "yellow" | "red";
   cloudSyncStatus: "local" | "syncing" | "synced" | "error";
+  fireRequested: boolean;
+  reloadRequested: boolean;
+  lastCrimeTime: number;
+  activeDistrict: "s18" | "s62";
 }
 
 export const runtime: RuntimeSimulation = {
@@ -108,6 +112,10 @@ export const runtime: RuntimeSimulation = {
   trafficSignalNS: "green",
   trafficSignalEW: "red",
   cloudSyncStatus: "local",
+  fireRequested: false,
+  reloadRequested: false,
+  lastCrimeTime: 0,
+  activeDistrict: "s18",
 };
 
 export function resetRuntimeForNewGame() {

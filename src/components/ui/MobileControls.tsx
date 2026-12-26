@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Car, ArrowUp, Zap, Volume2, SunMedium } from "lucide-react";
+import { Car, ArrowUp, Zap, Volume2, SunMedium, Crosshair } from "lucide-react";
 import { runtime } from "@/game/runtime";
 import { useGameStore } from "@/game/store";
 import { gameAudio } from "@/game/audio";
@@ -144,6 +144,18 @@ export function MobileControls() {
           </div>
         ) : (
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onTouchStart={() => {
+                if (useGameStore.getState().weaponId === "none") {
+                  useGameStore.getState().setWeapon("pistol");
+                }
+                runtime.fireRequested = true;
+              }}
+              className="flex h-12 w-12 items-center justify-center rounded-full border border-rose-400 bg-rose-600/80 text-white shadow-lg"
+            >
+              <Crosshair className="h-5 w-5" />
+            </button>
             <button
               type="button"
               onTouchStart={() => {

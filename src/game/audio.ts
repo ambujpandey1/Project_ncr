@@ -158,6 +158,39 @@ class GameAudioEngine {
       osc.stop(t + 0.24);
     });
   }
+
+  playShot(kind: "pistol" | "carbine") {
+    this.unlock();
+    if (!this.ctx || !this.masterGain || !this.enabled) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = kind === "carbine" ? "sawtooth" : "square";
+    osc.frequency.setValueAtTime(kind === "carbine" ? 420 : 540, now);
+    osc.frequency.exponentialRampToValueAtTime(58, now + 0.09);
+    gain.gain.setValueAtTime(0.14, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+    osc.connect(gain);
+    gain.connect(this.masterGain);
+    osc.start(now);
+    osc.stop(now + 0.12);
+  }
+
+  playSirenBlip(high: boolean) {
+    if (!this.ctx || !this.masterGain || !this.enabled) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(high ? 820 : 610, now);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.045, now + 0.06);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+    osc.connect(gain);
+    gain.connect(this.masterGain);
+    osc.start(now);
+    osc.stop(now + 0.38);
+  }
 }
 
 export const gameAudio = new GameAudioEngine();

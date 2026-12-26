@@ -185,6 +185,7 @@ function OsmChunkMesh({
 
 export function OsmOverlayLayer() {
   const showOsm = useGameStore((s) => s.settings.showRealOsmOverlay);
+  const activeDistrict = useGameStore((s) => s.activeDistrict);
   const graphics = useGameStore((s) => s.settings.graphics);
   const timeOfDay = useGameStore((s) => s.settings.timeOfDay);
   const isNight = timeOfDay < 5.7 || timeOfDay > 19.3;
@@ -193,10 +194,11 @@ export function OsmOverlayLayer() {
   const [loadedVersion, setLoadedVersion] = useState(0);
 
   const radius = graphics === "low" ? 1 : 2;
+  const zOffset = activeDistrict === "s62" ? -490 : 0;
 
   useFrame(() => {
     const cx = worldToChunkCoord(runtime.playerPos.x);
-    const cz = worldToChunkCoord(runtime.playerPos.z);
+    const cz = worldToChunkCoord(runtime.playerPos.z - zOffset);
     if (cx !== centerChunk.cx || cz !== centerChunk.cz) {
       setCenterChunk({ cx, cz });
     }
@@ -208,29 +210,29 @@ export function OsmOverlayLayer() {
       for (let dz = -radius; dz <= radius; dz++) {
         const cx = centerChunk.cx + dx;
         const cz = centerChunk.cz + dz;
-        const key = `${cx},${cz}`;
-        if (osmCache.has(key) || osmInflight.has(key)) continue;
-        osmInflight.add(key);
+        const cacheKey = `${activeDistrict}:${cx},${cz}`;
+        if (osmCache.has(cacheKey) || osmInflight.has(cacheKey)) continue;
+        osmInflight.add(cacheKey);
 
-        fetch(`/api/world/chunk?cx=${cx}&cz=${cz}`)
+        fetch(`/api/world/chunk?district=${activeDistrict}&cx=${cx}&cz=${cz}`)
           .then((r) => r.json())
           .then((json: { source?: string; chunk?: OsmChunkPayload }) => {
             if (json.source === "osm-processed" && json.chunk) {
-              osmCache.set(key, json.chunk);
+              osmCache.set(cacheKey, json.chunk);
               setLoadedVersion((v) => v + 1);
             } else {
-              osmCache.set(key, null);
+              osmCache.set(cacheKey, null);
             }
           })
           .catch(() => {
-            osmCache.set(key, null);
+            osmCache.set(cacheKey, null);
           })
           .finally(() => {
-            osmInflight.delete(key);
+            osmInflight.delete(cacheKey);
           });
       }
     }
-  }, [centerChunk.cx, centerChunk.cz, radius, showOsm]);
+  }, [activeDistrict, centerChunk.cx, centerChunk.cz, radius, showOsm]);
 
   const activeOsmChunks = useMemo(() => {
     if (!showOsm) return [];
@@ -238,20 +240,20 @@ export function OsmOverlayLayer() {
     void loadedVersion;
     for (let dx = -radius; dx <= radius; dx++) {
       for (let dz = -radius; dz <= radius; dz++) {
-        const key = `${centerChunk.cx + dx},${centerChunk.cz + dz}`;
+        const key = `${activeDistrict}:${centerChunk.cx + dx},${centerChunk.cz + dz}`;
         const cached = osmCache.get(key);
         if (cached) list.push(cached);
       }
     }
     return list;
-  }, [centerChunk.cx, centerChunk.cz, radius, showOsm, loadedVersion]);
+  }, [activeDistrict, centerChunk.cx, centerChunk.cz, radius, showOsm, loadedVersion]);
 
   if (!showOsm) return null;
 
   return (
-    <group name="osm-real-noida-overlay">
+    <group name={`osm-real-${activeDistrict}`} position={[0, 0, zOffset]}>
       {activeOsmChunks.map((chunk) => (
-        <OsmChunkMesh key={chunk.chunk} data={chunk} isNight={isNight} />
+        <OsmChunkMesh key={`${activeDistrict}-${chunk.chunk}`} data={chunk} isNight={isNight} />
       ))}
     </group>
   );

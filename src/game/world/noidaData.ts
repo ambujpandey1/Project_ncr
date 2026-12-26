@@ -309,6 +309,30 @@ export const INITIAL_WORLD_VEHICLES = [
     rotationY: -Math.PI / 2,
     owned: false,
   },
+  {
+    id: "veh-s62-bike",
+    modelId: "metropulse-bike" as const,
+    color: "#f97316",
+    position: { x: 12, y: 0.65, z: -458 },
+    rotationY: 0,
+    owned: false,
+  },
+  {
+    id: "veh-s63-auto",
+    modelId: "ncr-auto" as const,
+    color: "#16a34a",
+    position: { x: -16, y: 0.75, z: -472 },
+    rotationY: Math.PI / 2,
+    owned: false,
+  },
+  {
+    id: "veh-s62-sports",
+    modelId: "ncr-sports" as const,
+    color: "#dc2626",
+    position: { x: -46, y: 0.65, z: -492 },
+    rotationY: 0,
+    owned: false,
+  },
 ];
 
 /** Major signalized intersections in the playable core. */

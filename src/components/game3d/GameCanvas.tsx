@@ -12,6 +12,8 @@ import { TrafficSystem } from "./TrafficSystem";
 import { PedestrianSystem } from "./PedestrianSystem";
 import { MissionMarkers } from "./MissionMarkers";
 import { CityLifeProps } from "./CityLifeProps";
+import { DesiStreetProps } from "./DesiStreetProps";
+import { ActionSystem } from "./ActionSystem";
 import { useGameStore } from "@/game/store";
 import { detectHardwareCapabilities } from "@/game/graphics/capabilities";
 
@@ -57,6 +59,8 @@ export default function GameCanvas() {
           <TrafficSystem />
           <PedestrianSystem />
           <CityLifeProps />
+          <DesiStreetProps />
+          <ActionSystem />
           <MissionMarkers />
         </Suspense>
       </Canvas>

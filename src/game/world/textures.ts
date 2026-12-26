@@ -14,6 +14,11 @@ export interface ProceduralTextureSet {
   highwaySign: THREE.CanvasTexture;
   autoStandSign: THREE.CanvasTexture;
   busBanner: THREE.CanvasTexture;
+  chaiSign: THREE.CanvasTexture;
+  dhabaSign: THREE.CanvasTexture;
+  s62Sign: THREE.CanvasTexture;
+  s63Sign: THREE.CanvasTexture;
+  elecMetroSign: THREE.CanvasTexture;
 }
 
 let cachedTextures: ProceduralTextureSet | null = null;
@@ -170,6 +175,11 @@ export function getProceduralTextures(): ProceduralTextureSet {
     highwaySign: makeSignTexture("↑ SECTOR 18  •  → BOTANICAL", "↓ NOIDA EXPRESSWAY  •  PROJECT NCR", "#14532d", "#f8fafc"),
     autoStandSign: makeSignTexture("AUTO STAND", "SECTOR 18 METRO FEEDER", "#14532d", "#facc15"),
     busBanner: makeSignTexture("ROUTE 18A", "SECTOR 18 → EXPRESSWAY", "#09090b", "#fbbf24"),
+    chaiSign: makeSignTexture("SHARMA CHAI & SNACKS", "GARAM CHAI • MAGGI • SAMOSA", "#7c2d12", "#fde047"),
+    dhabaSign: makeSignTexture("NCR DHABA 62", "THALI • PARATHA • LASSI", "#7f1d1d", "#fbbf24"),
+    s62Sign: makeSignTexture("SECTOR 62 IT PARK", "NOIDA CORPORATE HUB • PROJECT NCR", "#0f172a", "#38bdf8"),
+    s63Sign: makeSignTexture("SECTOR 63 TECH ZONE", "H-BLOCK • D-BLOCK • ELECTRONIC CITY", "#1e1b4b", "#a78bfa"),
+    elecMetroSign: makeSignTexture("ELECTRONIC CITY", "BLUE LINE • SECTOR 62/63 METRO", "#0f2964", "#60a5fa"),
   };
   return cachedTextures;
 }

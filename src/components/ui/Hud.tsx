@@ -14,7 +14,10 @@ import {
   Zap,
   Camera,
   ShieldAlert,
+  Star,
+  Crosshair,
 } from "lucide-react";
+import { runtime } from "@/game/runtime";
 import { GAME_NAME } from "@/game/constants";
 import { useGameStore } from "@/game/store";
 import { getMissionById } from "@/game/missions/missionDefinitions";
@@ -37,6 +40,12 @@ export function Hud() {
   const timeOfDay = useGameStore((s) => s.settings.timeOfDay);
   const showFps = useGameStore((s) => s.settings.showFps);
   const user = useGameStore((s) => s.user);
+  const activeDistrict = useGameStore((s) => s.activeDistrict);
+  const setActiveDistrict = useGameStore((s) => s.setActiveDistrict);
+  const weaponId = useGameStore((s) => s.weaponId);
+  const ammo = useGameStore((s) => s.ammo);
+  const wantedStars = useGameStore((s) => s.wantedStars);
+  const setWeapon = useGameStore((s) => s.setWeapon);
   const activeMissionId = useGameStore((s) => s.activeMissionId);
   const missionStage = useGameStore((s) => s.missionStage);
   const missionTimeRemaining = useGameStore((s) => s.missionTimeRemaining);
@@ -80,19 +89,30 @@ export function Hud() {
       <div className="flex items-start justify-between gap-3">
         {/* Top-Left: Active Mission Card */}
         <div className="max-w-[270px] space-y-2">
-          <div className="ncr-glass inline-flex items-center gap-2 rounded-lg px-2.5 py-1 text-[10px] font-bold tracking-[0.22em] text-amber-400 uppercase">
-            {GAME_NAME}
-            <span className="text-slate-400">•</span>
-            <span className="flex items-center gap-1 text-slate-200">
-              {weather === "rain" ? (
-                <CloudRain className="h-3 w-3 text-sky-400" />
-              ) : isNight ? (
-                <Moon className="h-3 w-3 text-indigo-300" />
-              ) : (
-                <Sun className="h-3 w-3 text-amber-300" />
-              )}
-              {formatClock(timeOfDay)}
-            </span>
+          <div className="pointer-events-auto flex flex-wrap items-center gap-1.5">
+            <div className="ncr-glass inline-flex items-center gap-2 rounded-lg px-2.5 py-1 text-[10px] font-bold tracking-[0.22em] text-amber-400 uppercase">
+              {GAME_NAME}
+              <span className="text-slate-400">•</span>
+              <span className="flex items-center gap-1 text-slate-200">
+                {weather === "rain" ? (
+                  <CloudRain className="h-3 w-3 text-sky-400" />
+                ) : isNight ? (
+                  <Moon className="h-3 w-3 text-indigo-300" />
+                ) : (
+                  <Sun className="h-3 w-3 text-amber-300" />
+                )}
+                {formatClock(timeOfDay)}
+              </span>
+            </div>
+            <button
+              type="button"
+              data-ui-control
+              onClick={() => setActiveDistrict(activeDistrict === "s18" ? "s62" : "s18")}
+              className="rounded-lg border border-sky-400/50 bg-sky-500/20 px-2 py-1 text-[10px] font-bold tracking-wider text-sky-200 uppercase backdrop-blur-md transition hover:bg-sky-500/35"
+              title="Switch playable Noida district"
+            >
+              {activeDistrict === "s18" ? "→ Sec 62/63" : "→ Sec 18"}
+            </button>
           </div>
 
           {mission && (
@@ -176,6 +196,58 @@ export function Hud() {
             </button>
           </div>
 
+          {wantedStars > 0 && (
+            <div className="flex items-center gap-1 rounded-lg border border-rose-500/60 bg-rose-950/80 px-2.5 py-1 shadow-lg backdrop-blur-md">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <Star
+                  key={i}
+                  className={`h-3.5 w-3.5 ${
+                    i < wantedStars ? "fill-amber-400 text-amber-400" : "text-slate-600"
+                  }`}
+                />
+              ))}
+            </div>
+          )}
+
+          {/* Compact Weapon / Action Gear Selector (1 / 2 / 3) */}
+          <div className="flex items-center gap-1">
+            {(
+              [
+                { id: "none", label: "1" },
+                { id: "pistol", label: "2 Pistol" },
+                { id: "carbine", label: "3 Rifle" },
+              ] as const
+            ).map((w) => (
+              <button
+                key={w.id}
+                type="button"
+                data-ui-control
+                onClick={() => setWeapon(w.id)}
+                className={`rounded-md border px-2 py-0.5 text-[10px] font-bold transition ${
+                  weaponId === w.id
+                    ? "border-amber-400 bg-amber-500/30 text-amber-200"
+                    : "border-white/15 bg-black/50 text-slate-300"
+                }`}
+              >
+                {w.label}
+              </button>
+            ))}
+            {weaponId !== "none" && (
+              <button
+                type="button"
+                data-ui-control
+                onClick={() => {
+                  runtime.fireRequested = true;
+                }}
+                className="flex items-center gap-1 rounded-md border border-rose-400/60 bg-rose-600/80 px-2 py-0.5 text-[10px] font-bold text-white"
+                title="Fire (G)"
+              >
+                <Crosshair className="h-3 w-3" />
+                {ammo}
+              </button>
+            )}
+          </div>
+
           {showFps && (
             <div className="rounded bg-black/60 px-2 py-0.5 font-mono text-[10px] text-emerald-300">
               {hud.fps} FPS • {hud.activeChunks} chunks
@@ -183,6 +255,13 @@ export function Hud() {
           )}
         </div>
       </div>
+
+      {/* Crosshair Aim Reticle when Weapon Equipped */}
+      {weaponId !== "none" && !hud.inVehicleId && (
+        <div className="fixed top-1/2 left-1/2 z-10 -translate-x-1/2 -translate-y-1/2 opacity-80">
+          <Crosshair className="h-7 w-7 text-amber-300 drop-shadow" />
+        </div>
+      )}
 
       {/* Toast Notifications */}
       <div className="fixed top-20 left-1/2 z-30 flex -translate-x-1/2 flex-col items-center gap-1.5">
