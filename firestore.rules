@@ -1,0 +1,54 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Player root profile: owners may read and update cosmetic fields only.
+    // Economy fields (money, level, experience) MUST be modified by trusted server logic.
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId)
+        && request.resource.data.money == 5000
+        && request.resource.data.level == 1
+        && request.resource.data.experience == 0;
+      allow update: if isOwner(userId)
+        && request.resource.data.money == resource.data.money
+        && request.resource.data.level == resource.data.level
+        && request.resource.data.experience == resource.data.experience;
+      allow delete: if false;
+
+      // Position/session save checkpoints
+      match /gameSaves/{saveId} {
+        allow read, write: if isOwner(userId);
+      }
+
+      // Vehicles, missions, inventory, properties: read-only from client; server-managed writes
+      match /vehicles/{vehicleId} {
+        allow read: if isOwner(userId);
+        allow write: if false;
+      }
+
+      match /missions/{missionId} {
+        allow read: if isOwner(userId);
+        allow write: if false;
+      }
+
+      match /inventory/{itemId} {
+        allow read: if isOwner(userId);
+        allow write: if false;
+      }
+    }
+
+    // Public read-only world events
+    match /worldEvents/{eventId} {
+      allow read: if true;
+      allow write: if false;
+    }
+  }
+}

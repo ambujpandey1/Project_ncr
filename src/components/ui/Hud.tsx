@@ -1,0 +1,295 @@
+"use client";
+
+import {
+  Map,
+  Pause,
+  Maximize2,
+  Fuel,
+  CloudRain,
+  Sun,
+  Moon,
+  Navigation,
+  Car,
+  Heart,
+  Zap,
+  Camera,
+  ShieldAlert,
+} from "lucide-react";
+import { GAME_NAME } from "@/game/constants";
+import { useGameStore } from "@/game/store";
+import { getMissionById } from "@/game/missions/missionDefinitions";
+import { MiniMap } from "./MiniMap";
+
+function formatClock(hours: number): string {
+  const h = Math.floor(hours) % 24;
+  const m = Math.floor((hours % 1) * 60);
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+}
+
+export function Hud() {
+  const hud = useGameStore((s) => s.hud);
+  const money = useGameStore((s) => s.money);
+  const level = useGameStore((s) => s.level);
+  const xp = useGameStore((s) => s.xp);
+  const health = useGameStore((s) => s.health);
+  const stamina = useGameStore((s) => s.stamina);
+  const weather = useGameStore((s) => s.settings.weather);
+  const timeOfDay = useGameStore((s) => s.settings.timeOfDay);
+  const showFps = useGameStore((s) => s.settings.showFps);
+  const user = useGameStore((s) => s.user);
+  const activeMissionId = useGameStore((s) => s.activeMissionId);
+  const missionStage = useGameStore((s) => s.missionStage);
+  const missionTimeRemaining = useGameStore((s) => s.missionTimeRemaining);
+  const collectiblesFoundIds = useGameStore((s) => s.collectiblesFoundIds);
+  const toasts = useGameStore((s) => s.toasts);
+  const setScreen = useGameStore((s) => s.setScreen);
+  const setMapOpen = useGameStore((s) => s.setMapOpen);
+  const addMoney = useGameStore((s) => s.addMoney);
+  const pushToast = useGameStore((s) => s.pushToast);
+
+  const handlePhotoSnap = () => {
+    const canvas = document.querySelector("canvas");
+    if (canvas) {
+      try {
+        const link = document.createElement("a");
+        link.download = `project-ncr-${hud.nearestLandmark.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.png`;
+        link.href = canvas.toDataURL("image/png");
+        link.click();
+      } catch {
+        // Ignore if tainted/unavailable
+      }
+    }
+    addMoney(500, 60);
+    pushToast(`Snapshot saved: ${hud.nearestLandmark}! (+₹500, +60 XP)`, "success");
+  };
+
+  const mission = getMissionById(activeMissionId);
+  const isNight = timeOfDay < 5.7 || timeOfDay > 19.3;
+
+  const toggleFullscreen = () => {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen?.().catch(() => {});
+    } else {
+      document.exitFullscreen?.().catch(() => {});
+    }
+  };
+
+  return (
+    <div className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between p-3 sm:p-5">
+      {/* Top Row */}
+      <div className="flex items-start justify-between gap-3">
+        {/* Top-Left: Active Mission Card */}
+        <div className="max-w-[270px] space-y-2">
+          <div className="ncr-glass inline-flex items-center gap-2 rounded-lg px-2.5 py-1 text-[10px] font-bold tracking-[0.22em] text-amber-400 uppercase">
+            {GAME_NAME}
+            <span className="text-slate-400">•</span>
+            <span className="flex items-center gap-1 text-slate-200">
+              {weather === "rain" ? (
+                <CloudRain className="h-3 w-3 text-sky-400" />
+              ) : isNight ? (
+                <Moon className="h-3 w-3 text-indigo-300" />
+              ) : (
+                <Sun className="h-3 w-3 text-amber-300" />
+              )}
+              {formatClock(timeOfDay)}
+            </span>
+          </div>
+
+          {mission && (
+            <div className="ncr-glass-gold rounded-xl p-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] font-bold tracking-wider text-amber-400 uppercase">
+                  Active Mission
+                </span>
+                {missionTimeRemaining !== null && (
+                  <span className="rounded bg-rose-500/20 px-1.5 py-0.5 font-mono text-[11px] font-bold text-rose-300">
+                    {Math.ceil(missionTimeRemaining)}s
+                  </span>
+                )}
+              </div>
+              <div className="font-display text-base font-bold text-white">{mission.title}</div>
+              <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-slate-300">
+                <Navigation className="h-3 w-3 shrink-0 text-amber-400" />
+                {mission.collectibleCount
+                  ? `Tokens found: ${collectiblesFoundIds.length} / ${mission.collectibleCount}`
+                  : missionStage === "to_start"
+                    ? `Reach ${mission.start.label}`
+                    : `Go to ${mission.destination.label}`}
+                {hud.distanceToTarget !== null && !mission.collectibleCount && (
+                  <span className="ml-auto font-mono text-amber-300">{hud.distanceToTarget}m</span>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Top-Right: Money, Level, Quick Buttons */}
+        <div className="pointer-events-auto flex flex-col items-end gap-2">
+          <div className="flex items-center gap-2">
+            <div className="ncr-glass rounded-xl px-3.5 py-1.5 text-right">
+              <div className="font-display text-lg font-bold leading-none text-emerald-400">
+                ₹{money.toLocaleString("en-IN")}
+              </div>
+              <div className="mt-0.5 text-[10px] font-semibold text-slate-400">
+                LVL {level} • {xp} XP •{" "}
+                <span className={user?.isCloud ? "text-sky-400" : "text-slate-500"}>
+                  {user?.isCloud ? "Cloud" : "Local"}
+                </span>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              data-ui-control
+              onClick={handlePhotoSnap}
+              className="ncr-glass rounded-xl p-2.5 text-slate-100 transition hover:border-amber-400/50 hover:text-amber-300"
+              title="Landmark Photo Mode (+₹500)"
+            >
+              <Camera className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              data-ui-control
+              onClick={() => setMapOpen(true)}
+              className="ncr-glass rounded-xl p-2.5 text-slate-100 transition hover:border-amber-400/50 hover:text-amber-300"
+              title="Open Map (M)"
+            >
+              <Map className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              data-ui-control
+              onClick={toggleFullscreen}
+              className="ncr-glass hidden rounded-xl p-2.5 text-slate-100 transition hover:border-amber-400/50 sm:block"
+              title="Toggle Fullscreen"
+            >
+              <Maximize2 className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              data-ui-control
+              onClick={() => setScreen("paused")}
+              className="ncr-glass rounded-xl p-2.5 text-slate-100 transition hover:border-amber-400/50 hover:text-amber-300"
+              title="Pause (Esc)"
+            >
+              <Pause className="h-4 w-4" />
+            </button>
+          </div>
+
+          {showFps && (
+            <div className="rounded bg-black/60 px-2 py-0.5 font-mono text-[10px] text-emerald-300">
+              {hud.fps} FPS • {hud.activeChunks} chunks
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Toast Notifications */}
+      <div className="fixed top-20 left-1/2 z-30 flex -translate-x-1/2 flex-col items-center gap-1.5">
+        {toasts.map((t) => (
+          <div
+            key={t.id}
+            className={`rounded-full border px-4 py-1.5 text-xs font-semibold shadow-lg backdrop-blur-md ${
+              t.tone === "success"
+                ? "border-emerald-400/50 bg-emerald-950/85 text-emerald-200"
+                : t.tone === "error"
+                  ? "border-rose-400/50 bg-rose-950/85 text-rose-200"
+                  : t.tone === "warning"
+                    ? "border-amber-400/50 bg-amber-950/85 text-amber-200"
+                    : "border-white/20 bg-slate-900/85 text-slate-100"
+            }`}
+          >
+            {t.message}
+          </div>
+        ))}
+      </div>
+
+      {/* Center-Bottom Interaction Prompt */}
+      {hud.interactionPrompt && (
+        <div className="mx-auto mb-2 rounded-full border border-amber-400/50 bg-black/75 px-4 py-1.5 text-xs font-semibold text-amber-300 shadow-lg backdrop-blur-md">
+          {hud.interactionPrompt}
+        </div>
+      )}
+
+      {/* Bottom Row */}
+      <div className="flex items-end justify-between gap-3">
+        {/* Bottom-Left: Minimap + Health / Stamina */}
+        <div className="pointer-events-auto flex items-end gap-2.5">
+          <MiniMap onClick={() => setMapOpen(true)} />
+          <div className="hidden space-y-1.5 sm:block">
+            <div className="ncr-glass rounded-lg px-2.5 py-1 text-[10px] font-semibold text-slate-300">
+              {hud.nearestLandmark}
+            </div>
+            <div className="flex items-center gap-1.5">
+              <Heart className="h-3 w-3 text-rose-400" />
+              <div className="h-2 w-28 overflow-hidden rounded-full bg-slate-800">
+                <div
+                  className="h-full rounded-full bg-rose-500 transition-all"
+                  style={{ width: `${health}%` }}
+                />
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <Zap className="h-3 w-3 text-sky-400" />
+              <div className="h-2 w-28 overflow-hidden rounded-full bg-slate-800">
+                <div
+                  className="h-full rounded-full bg-sky-400 transition-all"
+                  style={{ width: `${stamina}%` }}
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Bottom-Right: Vehicle Speedometer with Gear & Fuel */}
+        {hud.inVehicleId && (
+          <div className="ncr-glass-gold rounded-2xl px-4 py-3 text-right shadow-xl">
+            <div className="flex items-center justify-end gap-1.5 text-[10px] font-bold tracking-wider text-amber-400 uppercase">
+              <Car className="h-3.5 w-3.5" />
+              {hud.inVehicleName}
+            </div>
+            <div className="flex items-baseline justify-end gap-2">
+              <span className="rounded bg-amber-500/20 px-1.5 py-0.5 font-mono text-xs font-bold text-amber-300">
+                {hud.speedKmh === 0
+                  ? "N"
+                  : hud.speedKmh < 24
+                    ? "1"
+                    : hud.speedKmh < 52
+                      ? "2"
+                      : hud.speedKmh < 88
+                        ? "3"
+                        : hud.speedKmh < 126
+                          ? "4"
+                          : "5"}
+              </span>
+              <div className="font-display text-4xl font-bold leading-none text-white">
+                {hud.speedKmh}
+                <span className="ml-1 text-xs font-semibold text-slate-400">KM/H</span>
+              </div>
+            </div>
+            <div className="mt-1.5 flex items-center justify-end gap-2 text-[10px] text-slate-300">
+              <Fuel className="h-3 w-3 text-emerald-400" />
+              <div className="h-1.5 w-20 overflow-hidden rounded-full bg-slate-800">
+                <div
+                  className={`h-full rounded-full ${hud.inVehicleFuel < 20 ? "bg-rose-500" : "bg-emerald-400"}`}
+                  style={{ width: `${hud.inVehicleFuel}%` }}
+                />
+              </div>
+              <span className="font-mono">{hud.inVehicleFuel}%</span>
+            </div>
+            <div className="mt-1 flex items-center justify-end gap-2 text-[10px] text-slate-300">
+              <ShieldAlert className={`h-3 w-3 ${hud.inVehicleDamage > 50 ? "text-rose-400" : "text-sky-400"}`} />
+              <div className="h-1.5 w-20 overflow-hidden rounded-full bg-slate-800">
+                <div
+                  className={`h-full rounded-full ${hud.inVehicleDamage > 60 ? "bg-rose-500" : "bg-sky-400"}`}
+                  style={{ width: `${100 - hud.inVehicleDamage}%` }}
+                />
+              </div>
+              <span className="font-mono">{100 - hud.inVehicleDamage}%</span>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
